@@ -44,6 +44,7 @@ export default function HandLoggerPage() {
   const [activeSeat, setActiveSeat] = useState(null)
   const [pickerTarget, setPickerTarget] = useState(null) // 'community' | 'player:<id>'
   const [expandedCommunity, setExpandedCommunity] = useState(true)
+  const [expandedStreets, setExpandedStreets] = useState({ flop: true, turn: true, river: true })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
@@ -241,28 +242,36 @@ export default function HandLoggerPage() {
                 const pickerCards = streetCards.filter(Boolean)
                 return (
                   <div key={street.key}>
-                    <div className="flex items-center justify-between mb-2">
+                    <button
+                      className="w-full flex items-center justify-between mb-2"
+                      onClick={() => setExpandedStreets(prev => ({ ...prev, [street.key]: !prev[street.key] }))}
+                    >
                       <span className="text-xs text-gray-400 font-semibold uppercase">{street.label}</span>
-                      <div className="flex gap-1">
+                      <div className="flex items-center gap-1">
                         {streetCards.map((c, i) => (
                           <CardBadge key={i} card={c} size="sm" />
                         ))}
+                        <span className="text-gray-500 text-xs ml-1">
+                          {expandedStreets[street.key] ? '▲' : '▼'}
+                        </span>
                       </div>
-                    </div>
-                    <CardPicker
-                      value={pickerCards}
-                      onChange={cards => {
-                        const updated = [...community]
-                        const start = street.key === 'flop' ? 0 : street.key === 'turn' ? 3 : 4
-                        const slots = street.key === 'flop' ? 3 : 1
-                        for (let i = 0; i < slots; i++) {
-                          updated[start + i] = cards[i] || null
-                        }
-                        setCommunity(updated)
-                      }}
-                      max={street.key === 'flop' ? 3 : 1}
-                      usedCards={usedCards.filter(c => !pickerCards.includes(c))}
-                    />
+                    </button>
+                    {expandedStreets[street.key] && (
+                      <CardPicker
+                        value={pickerCards}
+                        onChange={cards => {
+                          const updated = [...community]
+                          const start = street.key === 'flop' ? 0 : street.key === 'turn' ? 3 : 4
+                          const slots = street.key === 'flop' ? 3 : 1
+                          for (let i = 0; i < slots; i++) {
+                            updated[start + i] = cards[i] || null
+                          }
+                          setCommunity(updated)
+                        }}
+                        max={street.key === 'flop' ? 3 : 1}
+                        usedCards={usedCards.filter(c => !pickerCards.includes(c))}
+                      />
+                    )}
                   </div>
                 )
               })}
