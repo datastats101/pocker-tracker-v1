@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getTournaments, createTournament } from '../lib/api'
+import { getTournaments, createTournament, deleteTournament } from '../lib/api'
 import { format } from 'date-fns'
 
 export default function HomePage() {
@@ -12,6 +12,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     getTournaments()
@@ -19,6 +21,19 @@ export default function HomePage() {
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
   }, [])
+
+  async function handleDelete(id) {
+    setDeleting(true)
+    try {
+      await deleteTournament(id)
+      setTournaments(ts => ts.filter(t => t.id !== id))
+      setConfirmDeleteId(null)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   async function handleCreate(e) {
     e.preventDefault()
@@ -97,10 +112,10 @@ export default function HomePage() {
         ) : (
           <div className="space-y-3">
             {tournaments.map(t => (
-              <button
+              <div
                 key={t.id}
-                onClick={() => navigate(`/tournament/${t.id}`)}
-                className="card w-full text-left active:scale-[0.99] transition-transform hover:bg-gray-700"
+                onClick={() => confirmDeleteId !== t.id && navigate(`/tournament/${t.id}`)}
+                className="card w-full text-left active:scale-[0.99] transition-transform hover:bg-gray-700 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -110,17 +125,46 @@ export default function HomePage() {
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      t.status === 'active'
-                        ? 'bg-green-900 text-green-300'
-                        : 'bg-gray-700 text-gray-400'
-                    }`}>
-                      {t.status}
-                    </span>
-                    <span className="text-gray-500 text-lg">→</span>
+                    {confirmDeleteId === t.id ? (
+                      <div className="flex gap-2" onClick={e => e.stopPropagation()}>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="text-xs px-2 py-1 rounded-lg bg-gray-700 text-gray-300 hover:bg-gray-600"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={() => handleDelete(t.id)}
+                          disabled={deleting}
+                          className="text-xs px-2 py-1 rounded-lg bg-red-800 text-red-200 hover:bg-red-700 disabled:opacity-50"
+                        >
+                          {deleting ? 'Deleting…' : 'Delete'}
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                          t.status === 'active'
+                            ? 'bg-green-900 text-green-300'
+                            : 'bg-gray-700 text-gray-400'
+                        }`}>
+                          {t.status}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={e => { e.stopPropagation(); setConfirmDeleteId(t.id) }}
+                            className="text-gray-600 hover:text-red-400 text-sm px-1"
+                            aria-label="Delete tournament"
+                          >
+                            🗑
+                          </button>
+                          <span className="text-gray-500 text-lg">→</span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         )}

@@ -68,6 +68,11 @@ export async function completeTournament(id) {
   return data
 }
 
+export async function deleteTournament(id) {
+  const { error } = await supabase.from('tournaments').delete().eq('id', id)
+  if (error) throw error
+}
+
 // ── Tournament Players ────────────────────────────────────────────────────────
 
 export async function getTournamentPlayers(tournamentId) {
