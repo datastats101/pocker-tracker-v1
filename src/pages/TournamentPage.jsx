@@ -7,6 +7,7 @@ import {
   getPlayers,
   createPlayer,
   addPlayerToTournament,
+  updatePlayerSeatOrder,
   completeTournament,
   exportTournamentData,
 } from '../lib/api'
@@ -79,6 +80,28 @@ export default function TournamentPage() {
       setShowAddPlayer(false)
       await reload()
     } catch (e) { setError(e.message) }
+  }
+
+  async function handleMovePlayer(playerId, direction) {
+    const active = tournamentPlayers.filter(tp => tp.is_active)
+    const idx = active.findIndex(tp => tp.player_id === playerId)
+    if (idx === -1) return
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (swapIdx < 0 || swapIdx >= active.length) return
+
+    const reordered = [...active]
+    ;[reordered[idx], reordered[swapIdx]] = [reordered[swapIdx], reordered[idx]]
+
+    // Optimistic update
+    const inactive = tournamentPlayers.filter(tp => !tp.is_active)
+    setTournamentPlayers([...reordered, ...inactive])
+
+    try {
+      await updatePlayerSeatOrder(id, reordered.map(tp => tp.player_id))
+    } catch (e) {
+      setError(e.message)
+      await reload()
+    }
   }
 
   async function handleComplete() {
@@ -215,16 +238,41 @@ export default function TournamentPage() {
               {tournamentPlayers.length === 0 && (
                 <p className="text-gray-500 text-sm py-2">No players enrolled yet.</p>
               )}
-              {tournamentPlayers.map(tp => (
-                <div key={tp.id} className="flex items-center py-3 first:pt-0 last:pb-0">
-                  <span className="flex-1 font-medium text-gray-200">{tp.player?.name}</span>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                    tp.is_active ? 'bg-green-900 text-green-300' : 'bg-gray-700 text-gray-500'
-                  }`}>
-                    {tp.is_active ? 'active' : `out #${tp.final_position}`}
-                  </span>
-                </div>
-              ))}
+              {(() => {
+                const active = tournamentPlayers.filter(tp => tp.is_active)
+                const inactive = tournamentPlayers.filter(tp => !tp.is_active)
+                return [...active, ...inactive].map((tp, _, arr) => {
+                  const activeList = arr.filter(p => p.is_active)
+                  const activeIdx = activeList.findIndex(p => p.player_id === tp.player_id)
+                  return (
+                    <div key={tp.id} className="flex items-center gap-2 py-2.5 first:pt-0 last:pb-0">
+                      {tp.is_active && (
+                        <div className="flex flex-col gap-0.5">
+                          <button
+                            onClick={() => handleMovePlayer(tp.player_id, 'up')}
+                            disabled={activeIdx === 0}
+                            className="w-7 h-6 flex items-center justify-center rounded text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-20 disabled:cursor-not-allowed text-xs leading-none"
+                          >▲</button>
+                          <button
+                            onClick={() => handleMovePlayer(tp.player_id, 'down')}
+                            disabled={activeIdx === activeList.length - 1}
+                            className="w-7 h-6 flex items-center justify-center rounded text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-20 disabled:cursor-not-allowed text-xs leading-none"
+                          >▼</button>
+                        </div>
+                      )}
+                      {!tp.is_active && <div className="w-7" />}
+                      <span className={`flex-1 font-medium ${tp.is_active ? 'text-gray-200' : 'text-gray-500'}`}>
+                        {tp.player?.name}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
+                        tp.is_active ? 'bg-green-900 text-green-300' : 'bg-gray-700 text-gray-500'
+                      }`}>
+                        {tp.is_active ? `seat ${activeIdx + 1}` : `out #${tp.final_position}`}
+                      </span>
+                    </div>
+                  )
+                })
+              })()}
             </div>
 
             {/* Add existing player */}

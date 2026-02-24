@@ -75,19 +75,35 @@ export async function getTournamentPlayers(tournamentId) {
     .from('tournament_players')
     .select('*, player:players(*)')
     .eq('tournament_id', tournamentId)
-    .order('final_position', { nullsFirst: true })
+    .order('seat_order', { nullsFirst: true })
   if (error) throw error
   return data
 }
 
 export async function addPlayerToTournament(tournamentId, playerId) {
+  const { count } = await supabase
+    .from('tournament_players')
+    .select('id', { count: 'exact', head: true })
+    .eq('tournament_id', tournamentId)
   const { data, error } = await supabase
     .from('tournament_players')
-    .insert({ tournament_id: tournamentId, player_id: playerId })
+    .insert({ tournament_id: tournamentId, player_id: playerId, seat_order: (count ?? 0) + 1 })
     .select('*, player:players(*)')
     .single()
   if (error) throw error
   return data
+}
+
+export async function updatePlayerSeatOrder(tournamentId, orderedPlayerIds) {
+  await Promise.all(
+    orderedPlayerIds.map((playerId, index) =>
+      supabase
+        .from('tournament_players')
+        .update({ seat_order: index + 1 })
+        .eq('tournament_id', tournamentId)
+        .eq('player_id', playerId)
+    )
+  )
 }
 
 export async function eliminatePlayer(tournamentId, playerId, handNumber, finalPosition) {
